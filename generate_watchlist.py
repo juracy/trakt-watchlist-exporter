@@ -285,7 +285,11 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
     sorted_genres = sorted(genres_map.keys(), key=lambda g: ("zzzz" if g == "Outros" else g))
     a24_count = sum(1 for m in movies if m.get('is_a24'))
 
-    env = Environment(loader=FileSystemLoader(template_dir))
+    env = Environment(
+        loader=FileSystemLoader(template_dir),
+        trim_blocks=True,
+        lstrip_blocks=True
+    )
     env.filters['regex_replace'] = lambda s, find, replace: re.sub(find, replace, s)
 
     template = env.get_template(template_name)
@@ -298,8 +302,13 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
         a24_count=a24_count
     )
 
+    # Lightweight HTML minification (strip empty lines and redundant edge whitespace)
+    minified_lines = [line.strip() for line in rendered_html.splitlines() if line.strip()]
+    rendered_html = '\n'.join(minified_lines)
+
     with open(output_file, 'w', encoding='utf-8') as f:
         f.write(rendered_html)
+
 
     print(f"\n✅ HTML gerado com sucesso em: {os.path.abspath(output_file)}")
 

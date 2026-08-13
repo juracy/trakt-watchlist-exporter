@@ -661,6 +661,10 @@
     </style>
 </head>
 <body class="grid-view">
+    <svg style="display:none;">
+        <symbol id="yt-icon" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></symbol>
+        <symbol id="placeholder-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 4v16M17 4v16M3 8h18M3 16h18"></path></symbol>
+    </svg>
 
     <header>
         <div class="header-container">
@@ -720,7 +724,7 @@
                     <div class="poster-wrapper">
                         {% if m.trailer_url %}
                         <a href="{{ m.trailer_url }}" target="_blank" rel="noopener noreferrer" class="trailer-badge" title="Assistir Trailer no YouTube (Abre em nova aba)">
-                            <svg class="yt-icon" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                            <svg class="yt-icon"><use href="#yt-icon"/></svg>
                             <span>Trailer</span>
                         </a>
                         {% endif %}
@@ -733,7 +737,7 @@
                         <img src="{{ m.poster_url }}" alt="Capa de {{ m.title_pt }}" class="poster-img" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         {% endif %}
                         <div class="poster-placeholder" style="{% if m.poster_url %}display:none;{% else %}display:flex;{% endif %}">
-                            <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 4v16M17 4v16M3 8h18M3 16h18"></path></svg>
+                            <svg width="32" height="32" fill="none" stroke="currentColor"><use href="#placeholder-icon"/></svg>
                             <span style="font-size:0.75rem;">Sem Imagem</span>
                         </div>
                         {% if m.year %}
@@ -758,11 +762,12 @@
                             {% endif %}
                             {% if m.trailer_url %}
                             <a href="{{ m.trailer_url }}" target="_blank" rel="noopener noreferrer" class="meta-pill trailer-pill" title="Assistir Trailer no YouTube (Abre em nova aba)">
-                                <svg class="yt-icon" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                                <svg class="yt-icon"><use href="#yt-icon"/></svg>
                                 <span>Trailer</span>
                             </a>
                             {% endif %}
                         </div>
+
 
                         <p class="synopsis">{{ m.synopsis }}</p>
 
