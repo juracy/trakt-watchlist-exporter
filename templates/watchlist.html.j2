@@ -890,18 +890,55 @@
                 }
             }
 
-            // Update Genre Nav Pills counts
+            // Update Genre Nav Pills counts & hide pills with 0 count
+            let activePillHidden = false;
+
             document.querySelectorAll('.genre-pill').forEach(pill => {
                 const pGenre = pill.getAttribute('data-genre-pill');
                 const originalName = pill.getAttribute('data-genre-name');
+
                 if (pGenre === 'all') {
                     const allMatchCount = Object.values(genreMatches).reduce((a, b) => a + b, 0);
                     pill.textContent = `Todos (${allMatchCount})`;
+                    pill.style.display = 'inline-block';
                 } else if (pGenre && originalName) {
                     const count = genreMatches[pGenre] || 0;
-                    pill.textContent = `${originalName} (${count})`;
+                    if (count > 0) {
+                        pill.textContent = `${originalName} (${count})`;
+                        pill.style.display = 'inline-block';
+                    } else {
+                        pill.style.display = 'none';
+                        if (pill.classList.contains('active')) {
+                            activePillHidden = true;
+                        }
+                    }
                 }
             });
+
+            // Fallback to "Todos" tab if active genre pill became hidden (0 results)
+            if (activePillHidden) {
+                currentGenre = 'all';
+                const allPill = document.querySelector('.genre-pill[data-genre-pill="all"]');
+                document.querySelectorAll('.genre-pill').forEach(b => b.classList.remove('active'));
+                if (allPill) allPill.classList.add('active');
+
+                // Re-evaluate section visibility for 'all' tab
+                sections.forEach(section => {
+                    const sectionGenre = section.getAttribute('data-genre-section');
+                    const count = genreMatches[sectionGenre] || 0;
+                    if (count > 0) {
+                        section.style.display = 'block';
+                        section.querySelectorAll('.movie-card').forEach(card => {
+                            const searchDataNorm = normalizeText(card.getAttribute('data-search'));
+                            if (queryTokens.length === 0 || queryTokens.every(t => searchDataNorm.includes(t))) {
+                                card.style.display = 'flex';
+                            }
+                        });
+                    } else {
+                        section.style.display = 'none';
+                    }
+                });
+            }
 
             const noResultsEl = document.getElementById('noResults');
             if (totalVisible === 0) {
