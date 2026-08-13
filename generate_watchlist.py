@@ -67,7 +67,39 @@ def fetch_from_tmdb_api(tmdb_id, api_key):
 
 import time
 
-def fetch_from_tmdb_web(tmdb_id, retries=3):
+def find_youtube_trailer(soup, html, title_pt, title_orig, year):
+    trailers = []
+    if soup:
+        for a in soup.select('a.play_trailer'):
+            v_id = a.get('data-id')
+            v_title = a.get('data-title', '')
+            if v_id and not any(t[0] == v_id for t in trailers):
+                trailers.append((v_id, v_title))
+
+    matches = re.findall(r'data-site="YouTube"\s+data-id="([a-zA-Z0-9_-]+)"(?:\s+data-title="(.*?)")?', html)
+    for v_id, v_title in matches:
+        if not any(t[0] == v_id for t in trailers):
+            trailers.append((v_id, v_title))
+
+    if trailers:
+        # Priority 1: Dubbed trailer (DUB, dublado)
+        for v_id, v_title in trailers:
+            t_low = v_title.lower()
+            if 'dub' in t_low or 'dublado' in t_low:
+                return f"https://www.youtube.com/watch?v={v_id}"
+        
+        # Priority 2: Legendado / Official / Trailer
+        for v_id, v_title in trailers:
+            t_low = v_title.lower()
+            if 'official' in t_low or 'oficial' in t_low or 'legendado' in t_low or 'trailer' in t_low:
+                return f"https://www.youtube.com/watch?v={v_id}"
+
+        return f"https://www.youtube.com/watch?v={trailers[0][0]}"
+
+    search_q = urllib.parse.quote(f"Trailer Oficial Dublado {title_pt or title_orig} {year}".strip())
+    return f"https://www.youtube.com/results?search_query={search_q}"
+
+def fetch_from_tmdb_web(tmdb_id, title_orig="", year="N/A", retries=3):
     url = f"https://www.themoviedb.org/movie/{tmdb_id}?language=pt-BR"
     
     res = {
@@ -78,7 +110,8 @@ def fetch_from_tmdb_web(tmdb_id, retries=3):
         'primary_genre': 'Outros',
         'genres': [],
         'director': 'N/A',
-        'main_actor': 'N/A'
+        'main_actor': 'N/A',
+        'trailer_url': ''
     }
     
     for attempt in range(retries):
@@ -128,12 +161,18 @@ def fetch_from_tmdb_web(tmdb_id, retries=3):
                 if cast:
                     res['main_actor'] = ', '.join(cast)
 
+                res['trailer_url'] = find_youtube_trailer(soup, html, res['title_pt'], title_orig, year)
+
                 if res['title_pt'] or res['poster_url']:
                     break
         except Exception:
             if attempt < retries - 1:
                 time.sleep(1 + attempt * 0.5)
             
+    if not res['trailer_url']:
+        search_q = urllib.parse.quote(f"Trailer Oficial Dublado {res['title_pt'] or title_orig} {year}".strip())
+        res['trailer_url'] = f"https://www.youtube.com/results?search_query={search_q}"
+
     return res
 
 
@@ -144,6 +183,9 @@ def process_item(item, api_key=None):
     title_orig = movie_data.get('title', 'Sem título')
     year = movie_data.get('year', 'N/A')
     
+    search_q = urllib.parse.quote(f"Trailer Oficial Dublado {title_orig} {year}".strip())
+    default_trailer = f"https://www.youtube.com/results?search_query={search_q}"
+
     movie_entry = {
         'id': tmdb_id or imdb_id or title_orig,
         'tmdb_id': tmdb_id,
@@ -158,6 +200,7 @@ def process_item(item, api_key=None):
         'genres': ['Outros'],
         'director': 'N/A',
         'main_actor': 'N/A',
+        'trailer_url': default_trailer,
         'listed_at': item.get('listed_at', '')
     }
 
@@ -166,7 +209,7 @@ def process_item(item, api_key=None):
             if api_key:
                 meta = fetch_from_tmdb_api(tmdb_id, api_key)
             else:
-                meta = fetch_from_tmdb_web(tmdb_id)
+                meta = fetch_from_tmdb_web(tmdb_id, title_orig, year)
             
             if meta.get('title_pt'):
                 movie_entry['title_pt'] = meta['title_pt']
@@ -184,10 +227,13 @@ def process_item(item, api_key=None):
                 movie_entry['director'] = meta['director']
             if meta.get('main_actor') and meta['main_actor'] != 'N/A':
                 movie_entry['main_actor'] = meta['main_actor']
+            if meta.get('trailer_url'):
+                movie_entry['trailer_url'] = meta['trailer_url']
         except Exception:
             pass
 
     return movie_entry
+
 
 def generate_html(movies, output_file, template_dir="templates", template_name="watchlist.html.j2"):
     genres_map = {}
