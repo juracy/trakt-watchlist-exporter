@@ -65,9 +65,10 @@ def fetch_from_tmdb_api(tmdb_id, api_key):
         'main_actor': ", ".join(cast) if cast else "N/A"
     }
 
-def fetch_from_tmdb_web(tmdb_id):
+import time
+
+def fetch_from_tmdb_web(tmdb_id, retries=3):
     url = f"https://www.themoviedb.org/movie/{tmdb_id}?language=pt-BR"
-    req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
     
     res = {
         'title_pt': '',
@@ -80,51 +81,61 @@ def fetch_from_tmdb_web(tmdb_id):
         'main_actor': 'N/A'
     }
     
-    with urllib.request.urlopen(req, timeout=12) as response:
-        html = response.read().decode('utf-8')
-        soup = BeautifulSoup(html, 'html.parser')
-        
-        og_title = re.search(r'<meta property="og:title" content="(.*?)"', html)
-        if og_title:
-            res['title_pt'] = clean_title(og_title.group(1))
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
+            with urllib.request.urlopen(req, timeout=12) as response:
+                html = response.read().decode('utf-8')
+                soup = BeautifulSoup(html, 'html.parser')
+                
+                og_title = re.search(r'<meta property="og:title" content="(.*?)"', html)
+                if og_title:
+                    res['title_pt'] = clean_title(og_title.group(1))
 
-        og_image = re.search(r'<meta property="og:image" content="(.*?)"', html)
-        if og_image:
-            res['poster_url'] = og_image.group(1).strip()
+                og_image = re.search(r'<meta property="og:image" content="(.*?)"', html)
+                if og_image:
+                    res['poster_url'] = og_image.group(1).strip()
 
-        og_desc = re.search(r'<meta property="og:description" content="(.*?)"', html)
-        if og_desc:
-            res['synopsis'] = og_desc.group(1).strip()
+                og_desc = re.search(r'<meta property="og:description" content="(.*?)"', html)
+                if og_desc:
+                    res['synopsis'] = og_desc.group(1).strip()
 
-        genres = [a.get_text(strip=True) for a in soup.select('span.genres a')]
-        if genres:
-            res['genres'] = genres
-            res['primary_genre'] = genres[0]
+                genres = [a.get_text(strip=True) for a in soup.select('span.genres a')]
+                if genres:
+                    res['genres'] = genres
+                    res['primary_genre'] = genres[0]
 
-        runtime_span = soup.select_one('span.runtime')
-        if runtime_span:
-            res['runtime'] = runtime_span.get_text(strip=True)
+                runtime_span = soup.select_one('span.runtime')
+                if runtime_span:
+                    res['runtime'] = runtime_span.get_text(strip=True)
 
-        directors = []
-        profile_li = soup.select('ol.people li.profile')
-        for li in profile_li:
-            jobs = [p.get_text(strip=True) for p in li.select('p.character')]
-            name_el = li.select_one('p a')
-            if name_el and any('Director' in j or 'Diretor' in j or 'Direção' in j for j in jobs):
-                directors.append(name_el.get_text(strip=True))
-        if directors:
-            res['director'] = ', '.join(directors)
+                directors = []
+                profile_li = soup.select('ol.people li.profile')
+                for li in profile_li:
+                    jobs = [p.get_text(strip=True) for p in li.select('p.character')]
+                    name_el = li.select_one('p a')
+                    if name_el and any('Director' in j or 'Diretor' in j or 'Direção' in j for j in jobs):
+                        directors.append(name_el.get_text(strip=True))
+                if directors:
+                    res['director'] = ', '.join(directors)
 
-        cast_items = soup.select('ol.people.scroller li.card')
-        cast = []
-        for card in cast_items[:3]:
-            p_name = card.select_one('p a')
-            if p_name:
-                cast.append(p_name.get_text(strip=True))
-        if cast:
-            res['main_actor'] = ', '.join(cast)
+                cast_items = soup.select('ol.people.scroller li.card')
+                cast = []
+                for card in cast_items[:3]:
+                    p_name = card.select_one('p a')
+                    if p_name:
+                        cast.append(p_name.get_text(strip=True))
+                if cast:
+                    res['main_actor'] = ', '.join(cast)
+
+                if res['title_pt'] or res['poster_url']:
+                    break
+        except Exception:
+            if attempt < retries - 1:
+                time.sleep(1 + attempt * 0.5)
             
     return res
+
 
 def process_item(item, api_key=None):
     movie_data = item.get('movie', {})
@@ -250,8 +261,9 @@ def main():
         imdb_id = str(item.get('movie', {}).get('ids', {}).get('imdb', ''))
         cache_key = tmdb_id or imdb_id or item.get('movie', {}).get('title')
 
-        if cache_key and cache_key in cache:
-            processed_movies.append(cache[cache_key])
+        cached_val = cache.get(cache_key) if cache_key else None
+        if cached_val and (cached_val.get('poster_url') or cached_val.get('director') != 'N/A'):
+            processed_movies.append(cached_val)
         else:
             to_fetch.append((cache_key, item))
 
@@ -268,12 +280,13 @@ def main():
                 try:
                     res = future.result()
                     processed_movies.append(res)
-                    if key:
+                    if key and (res.get('poster_url') or res.get('director') != 'N/A'):
                         cache[key] = res
                     fetched_count += 1
                     print(f"\r  Progress: {fetched_count}/{len(to_fetch)} filmes processados...", end="", flush=True)
                 except Exception as e:
                     print(f"\n  Erro ao processar item: {e}")
+
 
         print("\n✨ Busca concluída!")
 
