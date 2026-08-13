@@ -627,7 +627,7 @@
             <div class="top-row">
                 <div class="brand-info">
                     <h1 class="brand-title">Watchlist</h1>
-                    <div class="stats-badge">
+                    <div class="stats-badge" id="headerStats">
                         <span>{{ total_movies }}</span> filmes • <span>{{ total_genres }}</span> gêneros
                     </div>
                 </div>
@@ -652,11 +652,11 @@
 
     <div class="genre-nav-wrapper">
         <nav class="genre-nav">
-            <button class="genre-pill active" onclick="filterGenre('all', this)">Todos ({{ total_movies }})</button>
+            <button class="genre-pill active" data-genre-pill="all" data-genre-name="Todos" onclick="filterGenre('all', this)">Todos ({{ total_movies }})</button>
             {% for genre in sorted_genres %}
             {% set count = genres_map[genre]|length %}
             {% set safe_id = genre.lower() | regex_replace('\\W+', '-') %}
-            <button class="genre-pill" onclick="filterGenre('{{ safe_id }}', this)">{{ genre }} ({{ count }})</button>
+            <button class="genre-pill" data-genre-pill="{{ safe_id }}" data-genre-name="{{ genre }}" onclick="filterGenre('{{ safe_id }}', this)">{{ genre }} ({{ count }})</button>
             {% endfor %}
         </nav>
     </div>
@@ -739,6 +739,8 @@
     </main>
 
     <script>
+        const totalMoviesCount = {{ total_movies }};
+        const totalGenresCount = {{ total_genres }};
         let currentGenre = 'all';
 
         // Normalize text by removing accents/diacritics and converting to lowercase
@@ -834,38 +836,70 @@
 
             const sections = document.querySelectorAll('.genre-section');
             let totalVisible = 0;
+            const genreMatches = {};
 
             sections.forEach(section => {
                 const sectionGenre = section.getAttribute('data-genre-section');
                 const matchesGenre = (currentGenre === 'all' || sectionGenre === currentGenre);
 
-                if (!matchesGenre) {
-                    section.style.display = 'none';
-                    return;
-                }
-
                 const cards = section.querySelectorAll('.movie-card');
                 let visibleInSection = 0;
+                let queryMatchesInSection = 0;
 
                 cards.forEach(card => {
                     const searchDataNorm = normalizeText(card.getAttribute('data-search'));
-                    
-                    // Match if EVERY token in search query is present in target search data
                     const matchesSearch = queryTokens.length === 0 || queryTokens.every(token => searchDataNorm.includes(token));
 
                     if (matchesSearch) {
-                        card.style.display = 'flex';
-                        visibleInSection++;
-                        totalVisible++;
+                        queryMatchesInSection++;
+                        if (matchesGenre) {
+                            card.style.display = 'flex';
+                            visibleInSection++;
+                            totalVisible++;
+                        } else {
+                            card.style.display = 'none';
+                        }
                     } else {
                         card.style.display = 'none';
                     }
                 });
 
+                genreMatches[sectionGenre] = queryMatchesInSection;
+
+                // Update section header count badge
+                const countBadge = section.querySelector('.genre-count');
+                if (countBadge) {
+                    const num = queryMatchesInSection;
+                    countBadge.textContent = `${num} ${num === 1 ? 'filme' : 'filmes'}`;
+                }
+
                 if (visibleInSection > 0) {
                     section.style.display = 'block';
                 } else {
                     section.style.display = 'none';
+                }
+            });
+
+            // Update Header stats badge
+            const headerStats = document.getElementById('headerStats');
+            if (headerStats) {
+                if (queryTokens.length > 0) {
+                    headerStats.innerHTML = `<span>${totalVisible}</span> de ${totalMoviesCount} filmes`;
+                } else {
+                    headerStats.innerHTML = `<span>${totalMoviesCount}</span> filmes • <span>${totalGenresCount}</span> gêneros`;
+                }
+            }
+
+            // Update Genre Nav Pills counts
+            document.querySelectorAll('.genre-pill').forEach(pill => {
+                const pGenre = pill.getAttribute('data-genre-pill');
+                const originalName = pill.getAttribute('data-genre-name');
+                if (pGenre === 'all') {
+                    const allMatchCount = Object.values(genreMatches).reduce((a, b) => a + b, 0);
+                    pill.textContent = `Todos (${allMatchCount})`;
+                } else if (pGenre && originalName) {
+                    const count = genreMatches[pGenre] || 0;
+                    pill.textContent = `${originalName} (${count})`;
                 }
             });
 
