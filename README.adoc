@@ -1,0 +1,159 @@
+= Trakt Watchlist Showcase Generator
+:toc: left
+:toc-title: Sumário
+:icons: font
+:source-highlighter: highlightjs
+:sectnums:
+
+Ferramenta automatizada em Python que transforma a exportação JSON de uma **Watchlist do Trakt.tv** em uma vitrine HTML interativa, totalmente responsiva, independente e agrupada por gênero principal, rica em metadados em português (Brasil), capas de filmes e links para trailers oficiais no YouTube.
+
+image::https://img.shields.io/badge/python-3.10+-blue.svg[Python 3.10+]
+image::https://img.shields.io/badge/uv-package_manager-purple.svg[uv]
+image::https://img.shields.io/badge/output-standalone_HTML-green.svg[Standalone HTML]
+
+== 🚀 Funcionalidades
+
+* 📄 **HTML Standalone (Offline)**: Saída gerada em um único arquivo `.html` contendo todo o CSS e JavaScript inline, facilitando o compartilhamento e abertura em qualquer dispositivo ou navegador.
+* 📱 **Design Responsivo & Mobile-First**: Layout adaptado para celulares, tablets e desktops com alternador fluido de visualização em **Grade (Grid)** ou **Lista (List)** (preferência salva em `localStorage`).
+* 🎥 **Trailers Oficiais no YouTube**: Botões e badges nos cartões apontando diretamente para os trailers oficiais (priorizando vídeos dublados ou legendados em PT-BR) no YouTube em nova aba (`target="_blank"`).
+* 🎬 **Mapeamento & Filtro da Produtora A24**: Identificação automática e pílula de filtro rápido para filmes produzidos ou distribuídos pela prestigiada produtora **A24**.
+* 🔍 **Busca Inteligente & Flexível**:
+  ** Pesquisa insensível a acentos/diacríticos (`normalize('NFD')`) e maiúsculas/minúsculas.
+  ** Busca fuzzy por múltiplos termos em qualquer ordem (ex: `"chefao poder"` encontra *"O Poderoso Chefão"*).
+  ** Atalho global com a tecla `Esc` e botão `✕` para limpar a pesquisa.
+* 📊 **Contadores Dinâmicos**: Atualização instantânea dos totais no cabeçalho, nas pílulas de navegação e nas seções por gênero conforme o filtro de busca é aplicado (ocultando automaticamente gêneros sem resultados).
+* ⚡ **Cache de Metadados**: Armazenamento inteligente em `.watchlist_cache.json` e `.a24_cache.json` para execuções subsequentes em milissegundos.
+
+== 🛠️ Pré-requisitos & Instalação
+
+O projeto utiliza o **link:https://github.com/astral-sh/uv[uv]** para gerenciamento rápido de dependências e ambiente Python.
+
+=== 1. Instalar o `uv` (caso não possua)
+
+[source,bash]
+----
+# Linux / macOS
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+----
+
+=== 2. Clonar o Repositório e Sincronizar Dependências
+
+[source,bash]
+----
+cd trakt
+uv sync
+----
+
+== 💻 Como Executar
+
+Use o `uv` para executar o script CLI principal:
+
+[source,bash]
+----
+# Execução padrão (utilizando a watchlist de data/lists-watchlist.json)
+uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html
+
+# Especificar um arquivo de saída personalizado
+uv run python generate_watchlist.py data/lists-watchlist.json -o minha_watchlist.html
+
+# Forçar re-download e ignorar o cache local
+uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html --no-cache
+
+# Opcional: Usar chave de API oficial do TMDB
+uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html --tmdb-key SEU_API_KEY_AQUI
+----
+
+== 📋 Formato de Entrada JSON (Trakt & Conversões)
+
+O script consome por padrão o arquivo JSON exportado da watchlist do Trakt.tv, mas **qualquer arquivo JSON no formato especificado abaixo pode ser processado**. 
+
+Isso permite converter listas de outras plataformas (como Letterboxd, IMDb, Notion ou planilhas CSV) para este formato simples.
+
+=== Esquema Mínimo do JSON
+
+[source,json]
+----
+[
+  {
+    "type": "movie",
+    "listed_at": "2024-01-15T12:00:00.000Z",
+    "movie": {
+      "title": "The Lighthouse",
+      "year": 2019,
+      "ids": {
+        "tmdb": 503919,
+        "imdb": "tt8333660"
+      }
+    }
+  },
+  {
+    "type": "movie",
+    "movie": {
+      "title": "Moonlight",
+      "year": 2016,
+      "ids": {
+        "tmdb": 376867
+      }
+    }
+  }
+]
+----
+
+=== Descrição dos Atributos Utilizados
+
+[cols="1,1,3", options="header"]
+|===
+| Atributo | Tipo | Descrição
+
+| `type`
+| String
+| **Obrigatório**. Deve conter o valor `"movie"` para que o item seja incluído no processamento.
+
+| `movie.title`
+| String
+| **Obrigatório**. Título original ou nome base do filme.
+
+| `movie.year`
+| Número / String
+| Ano de lançamento do filme (ex: `2019`).
+
+| `movie.ids.tmdb`
+| Número / String
+| **Recomendado**. ID do filme no TMDB (ex: `503919`). Utilizado para buscar título em português, capa/poster, sinopse, duração, gênero, direção, elenco e catálogo da A24.
+
+| `movie.ids.imdb`
+| String
+| *Opcional*. ID do IMDb (ex: `"tt8333660"`), utilizado como chave secundária de identificação.
+
+| `listed_at`
+| String
+| *Opcional*. Data/hora em que o item foi adicionado à lista.
+|===
+
+> 💡 **Dica de Conversão**: Se você deseja converter uma lista de outra fonte (ex: Letterboxd ou IMDb), basta gerar um array de objetos JSON contendo `"type": "movie"` e o objeto `"movie"` com a propriedade `"ids": { "tmdb": <ID_TMDB> }` ou `"title"` / `"year"`. O script cuidará de buscar todo o restante das informações online automaticamente!
+
+== 📁 Estrutura do Repositório
+
+[source]
+----
+trakt/
+├── pyproject.toml             # Definição de dependências (PEP 621)
+├── uv.lock                    # Lockfile de dependências gerenciado pelo uv
+├── generate_watchlist.py      # Script CLI para raspagem de metadados e gerador HTML
+├── templates/
+│   └── watchlist.html.j2      # Template Jinja2 com estrutura HTML, CSS e JS interativo
+├── data/
+│   └── lists-watchlist.json   # Arquivo JSON de entrada (watchlist)
+├── .watchlist_cache.json      # Cache local de metadados raspados do TMDB
+├── .a24_cache.json            # Cache local do catálogo da produtora A24
+├── watchlist.html             # Arquivo HTML final auto-contido gerado
+├── README.adoc                # Esta documentação do projeto em AsciiDoc
+└── GEMINI.md                  # Guia de desenvolvimento e regras para IAs
+----
+
+== 📄 Licença
+
+Este projeto é disponibilizado sob a licença MIT. Sinta-se livre para adaptar e utilizar na sua própria coleção de filmes!
