@@ -250,6 +250,21 @@
             box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
         }
 
+        .studio-pill {
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.04em;
+        }
+
+        .studio-pill:hover, .studio-pill.active {
+            background: #ffffff !important;
+            color: #0b0f19 !important;
+            border-color: #ffffff !important;
+            box-shadow: 0 4px 14px rgba(255, 255, 255, 0.3);
+        }
+
         /* Container Main */
         main {
             max-width: 1400px;
@@ -354,6 +369,23 @@
             font-weight: 700;
         }
 
+        .studio-badge {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            color: #ffffff;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            z-index: 2;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        }
+
         .trailer-badge {
             position: absolute;
             top: 10px;
@@ -422,6 +454,14 @@
             display: inline-flex;
             align-items: center;
             gap: 4px;
+        }
+
+        .meta-studio-pill {
+            background: rgba(255, 255, 255, 0.12) !important;
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            font-weight: 700;
+            letter-spacing: 0.05em;
         }
 
         .trailer-pill {
@@ -635,7 +675,7 @@
             <div class="controls-row">
                 <div class="search-box">
                     <svg class="search-icon" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <input type="text" id="searchInput" placeholder="Buscar por título, diretor, ator..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
+                    <input type="text" id="searchInput" placeholder="Buscar por título, diretor, ator, a24..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
                     <button type="button" id="clearSearchBtn" class="clear-search-btn" onclick="clearSearch()" title="Limpar busca (Esc)" style="display:none;">✕</button>
                 </div>
                 <div class="view-btn-group">
@@ -653,6 +693,9 @@
     <div class="genre-nav-wrapper">
         <nav class="genre-nav">
             <button class="genre-pill active" data-genre-pill="all" data-genre-name="Todos" onclick="filterGenre('all', this)">Todos ({{ total_movies }})</button>
+            {% if a24_count and a24_count > 0 %}
+            <button class="genre-pill studio-pill" data-genre-pill="a24" data-genre-name="A24" onclick="filterGenre('a24', this)">A24 ({{ a24_count }})</button>
+            {% endif %}
             {% for genre in sorted_genres %}
             {% set count = genres_map[genre]|length %}
             {% set safe_id = genre.lower() | regex_replace('\\W+', '-') %}
@@ -672,14 +715,18 @@
             </div>
             <div class="movies-grid">
                 {% for m in g_movies %}
-                {% set search_data = (m.title_pt ~ ' ' ~ m.title_orig ~ ' ' ~ m.director ~ ' ' ~ m.main_actor ~ ' ' ~ m.year) %}
-                <article class="movie-card" data-search="{{ search_data }}">
+                {% set search_data = (m.title_pt ~ ' ' ~ m.title_orig ~ ' ' ~ m.director ~ ' ' ~ m.main_actor ~ ' ' ~ m.year ~ ' ' ~ m.studio) %}
+                <article class="movie-card" data-search="{{ search_data }}" data-is-a24="{{ 'true' if m.is_a24 else 'false' }}">
                     <div class="poster-wrapper">
                         {% if m.trailer_url %}
                         <a href="{{ m.trailer_url }}" target="_blank" rel="noopener noreferrer" class="trailer-badge" title="Assistir Trailer no YouTube (Abre em nova aba)">
                             <svg class="yt-icon" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                             <span>Trailer</span>
                         </a>
+                        {% endif %}
+
+                        {% if m.is_a24 %}
+                        <span class="studio-badge" title="Produzido / Distribuído por A24">A24</span>
                         {% endif %}
 
                         {% if m.poster_url %}
@@ -706,6 +753,9 @@
                             <span class="meta-pill">⏱️ {{ m.runtime }}</span>
                             {% endif %}
                             <span class="meta-pill">🏷️ {{ genre }}</span>
+                            {% if m.is_a24 %}
+                            <span class="meta-pill meta-studio-pill">🎬 A24</span>
+                            {% endif %}
                             {% if m.trailer_url %}
                             <a href="{{ m.trailer_url }}" target="_blank" rel="noopener noreferrer" class="meta-pill trailer-pill" title="Assistir Trailer no YouTube (Abre em nova aba)">
                                 <svg class="yt-icon" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
@@ -837,10 +887,10 @@
             const sections = document.querySelectorAll('.genre-section');
             let totalVisible = 0;
             const genreMatches = {};
+            let a24QueryMatches = 0;
 
             sections.forEach(section => {
                 const sectionGenre = section.getAttribute('data-genre-section');
-                const matchesGenre = (currentGenre === 'all' || sectionGenre === currentGenre);
 
                 const cards = section.querySelectorAll('.movie-card');
                 let visibleInSection = 0;
@@ -848,10 +898,19 @@
 
                 cards.forEach(card => {
                     const searchDataNorm = normalizeText(card.getAttribute('data-search'));
+                    const isA24Card = (card.getAttribute('data-is-a24') === 'true');
                     const matchesSearch = queryTokens.length === 0 || queryTokens.every(token => searchDataNorm.includes(token));
+
+                    const matchesGenre = (currentGenre === 'all') || 
+                                         (currentGenre === 'a24' && isA24Card) || 
+                                         (sectionGenre === currentGenre);
 
                     if (matchesSearch) {
                         queryMatchesInSection++;
+                        if (isA24Card) {
+                            a24QueryMatches++;
+                        }
+
                         if (matchesGenre) {
                             card.style.display = 'flex';
                             visibleInSection++;
@@ -901,6 +960,16 @@
                     const allMatchCount = Object.values(genreMatches).reduce((a, b) => a + b, 0);
                     pill.textContent = `Todos (${allMatchCount})`;
                     pill.style.display = 'inline-block';
+                } else if (pGenre === 'a24') {
+                    if (a24QueryMatches > 0) {
+                        pill.textContent = `A24 (${a24QueryMatches})`;
+                        pill.style.display = 'inline-block';
+                    } else {
+                        pill.style.display = 'none';
+                        if (pill.classList.contains('active')) {
+                            activePillHidden = true;
+                        }
+                    }
                 } else if (pGenre && originalName) {
                     const count = genreMatches[pGenre] || 0;
                     if (count > 0) {

@@ -176,7 +176,41 @@ def fetch_from_tmdb_web(tmdb_id, title_orig="", year="N/A", retries=3):
     return res
 
 
-def process_item(item, api_key=None):
+def fetch_a24_tmdb_ids(cache_file=".a24_cache.json"):
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                return set(data.get('a24_ids', []))
+        except Exception:
+            pass
+
+    print("🌐 Buscando catálogo oficial da produtora A24 no TMDB...")
+    a24_ids = set()
+    headers = DEFAULT_HEADERS
+    for page in range(1, 15):
+        url = f"https://www.themoviedb.org/company/41077-a24/movie?page={page}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                html = resp.read().decode('utf-8')
+                ids = re.findall(r'/movie/(\d+)', html)
+                if not ids:
+                    break
+                a24_ids.update(int(i) for i in ids)
+        except Exception:
+            break
+
+    try:
+        with open(cache_file, 'w', encoding='utf-8') as f:
+            json.dump({'a24_ids': sorted(list(a24_ids))}, f, indent=2)
+    except Exception:
+        pass
+
+    return a24_ids
+
+
+def process_item(item, api_key=None, a24_ids=None):
     movie_data = item.get('movie', {})
     tmdb_id = movie_data.get('ids', {}).get('tmdb')
     imdb_id = movie_data.get('ids', {}).get('imdb')
@@ -185,6 +219,8 @@ def process_item(item, api_key=None):
     
     search_q = urllib.parse.quote(f"Trailer Oficial Dublado {title_orig} {year}".strip())
     default_trailer = f"https://www.youtube.com/results?search_query={search_q}"
+
+    is_a24 = bool(tmdb_id and a24_ids and int(tmdb_id) in a24_ids)
 
     movie_entry = {
         'id': tmdb_id or imdb_id or title_orig,
@@ -201,6 +237,8 @@ def process_item(item, api_key=None):
         'director': 'N/A',
         'main_actor': 'N/A',
         'trailer_url': default_trailer,
+        'is_a24': is_a24,
+        'studio': 'A24' if is_a24 else '',
         'listed_at': item.get('listed_at', '')
     }
 
@@ -235,6 +273,7 @@ def process_item(item, api_key=None):
     return movie_entry
 
 
+
 def generate_html(movies, output_file, template_dir="templates", template_name="watchlist.html.j2"):
     genres_map = {}
     for m in movies:
@@ -244,6 +283,7 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
         genres_map[genre].append(m)
 
     sorted_genres = sorted(genres_map.keys(), key=lambda g: ("zzzz" if g == "Outros" else g))
+    a24_count = sum(1 for m in movies if m.get('is_a24'))
 
     env = Environment(loader=FileSystemLoader(template_dir))
     env.filters['regex_replace'] = lambda s, find, replace: re.sub(find, replace, s)
@@ -254,7 +294,8 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
         genres_map=genres_map,
         sorted_genres=sorted_genres,
         total_movies=len(movies),
-        total_genres=len(genres_map)
+        total_genres=len(genres_map),
+        a24_count=a24_count
     )
 
     with open(output_file, 'w', encoding='utf-8') as f:
@@ -287,6 +328,10 @@ def main():
     with open(args.input_file, 'r', encoding='utf-8') as f:
         data = json.load(f)
 
+    # Fetch A24 catalog IDs
+    a24_ids = fetch_a24_tmdb_ids()
+    print(f"🎬 Catálogo A24 mapeado: {len(a24_ids)} filmes cadastrados na A24.")
+
     movie_items = [x for x in data if x.get('type') == 'movie']
     print(f"🎬 Encontrados {len(movie_items)} filmes na lista (de {len(data)} itens totais).")
 
@@ -318,7 +363,7 @@ def main():
         fetched_count = 0
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             future_to_key = {
-                executor.submit(process_item, item, args.tmdb_key): key 
+                executor.submit(process_item, item, args.tmdb_key, a24_ids): key 
                 for key, item in to_fetch
             }
             for future in as_completed(future_to_key):
@@ -333,7 +378,6 @@ def main():
                 except Exception as e:
                     print(f"\n  Erro ao processar item: {e}")
 
-
         print("\n✨ Busca concluída!")
 
         try:
@@ -345,7 +389,18 @@ def main():
     else:
         print("⚡ Todos os filmes foram recuperados do cache instantaneamente!")
 
+    # Ensure is_a24 and studio flags are set for all movies
+    for m in processed_movies:
+        tid = m.get('tmdb_id')
+        if tid and int(tid) in a24_ids:
+            m['is_a24'] = True
+            m['studio'] = 'A24'
+        else:
+            m['is_a24'] = False
+            m['studio'] = m.get('studio', '')
+
     generate_html(processed_movies, args.output, template_dir=args.template_dir)
+
 
 if __name__ == "__main__":
     main()
