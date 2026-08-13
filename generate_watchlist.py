@@ -218,8 +218,13 @@ def main():
     args = parser.parse_args()
 
     if not os.path.exists(args.input_file):
-        print(f"Erro: O arquivo '{args.input_file}' não foi encontrado.")
-        sys.exit(1)
+        alt_path = os.path.join("data", args.input_file)
+        if os.path.exists(alt_path):
+            args.input_file = alt_path
+        else:
+            print(f"Erro: O arquivo '{args.input_file}' não foi encontrado.")
+            sys.exit(1)
+
 
     print(f"📂 Lendo watchlist de: {args.input_file}")
     with open(args.input_file, 'r', encoding='utf-8') as f:

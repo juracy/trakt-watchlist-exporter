@@ -118,7 +118,7 @@
 
         .search-box input {
             width: 100%;
-            padding: 10px 14px 10px 38px;
+            padding: 10px 36px 10px 38px;
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid var(--border-color);
             border-radius: var(--radius-md);
@@ -135,7 +135,7 @@
             box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
         }
 
-        .search-box svg {
+        .search-box svg.search-icon {
             position: absolute;
             left: 12px;
             top: 50%;
@@ -145,6 +145,31 @@
             fill: none;
             stroke: var(--text-muted);
             stroke-width: 2;
+        }
+
+        .clear-search-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--text-muted);
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            line-height: 1;
+            transition: all 0.2s ease;
+        }
+
+        .clear-search-btn:hover {
+            background: rgba(239, 68, 68, 0.8);
+            color: #ffffff;
         }
 
         /* View Mode Switcher */
@@ -564,8 +589,9 @@
             </div>
             <div class="controls-row">
                 <div class="search-box">
-                    <svg viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <input type="text" id="searchInput" placeholder="Buscar por título, diretor, ator..." onkeyup="filterMovies()">
+                    <svg class="search-icon" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input type="text" id="searchInput" placeholder="Buscar por título, diretor, ator..." oninput="onSearchInput()" onkeydown="onSearchKeyDown(event)">
+                    <button type="button" id="clearSearchBtn" class="clear-search-btn" onclick="clearSearch()" title="Limpar busca (Esc)" style="display:none;">✕</button>
                 </div>
                 <div class="view-btn-group">
                     <button class="view-btn active" id="btnGrid" onclick="setViewMode('grid')" title="Visualização em Grade">
@@ -601,7 +627,7 @@
             </div>
             <div class="movies-grid">
                 {% for m in g_movies %}
-                {% set search_data = (m.title_pt ~ ' ' ~ m.title_orig ~ ' ' ~ m.director ~ ' ' ~ m.main_actor ~ ' ' ~ m.year)|lower %}
+                {% set search_data = (m.title_pt ~ ' ' ~ m.title_orig ~ ' ' ~ m.director ~ ' ' ~ m.main_actor ~ ' ' ~ m.year) %}
                 <article class="movie-card" data-search="{{ search_data }}">
                     <div class="poster-wrapper">
                         {% if m.poster_url %}
@@ -657,6 +683,12 @@
     <script>
         let currentGenre = 'all';
 
+        // Normalize text by removing accents/diacritics and converting to lowercase
+        function normalizeText(text) {
+            if (!text) return '';
+            return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        }
+
         function setViewMode(mode) {
             const body = document.body;
             const btnGrid = document.getElementById('btnGrid');
@@ -688,6 +720,42 @@
             } catch(e) {}
         })();
 
+        // ESC key listener globally
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                clearSearch();
+            }
+        });
+
+        function onSearchKeyDown(e) {
+            if (e.key === 'Escape') {
+                clearSearch();
+            }
+        }
+
+        function onSearchInput() {
+            toggleClearBtn();
+            filterMovies();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('searchInput');
+            if (input) {
+                input.value = '';
+                toggleClearBtn();
+                filterMovies();
+                input.blur();
+            }
+        }
+
+        function toggleClearBtn() {
+            const input = document.getElementById('searchInput');
+            const clearBtn = document.getElementById('clearSearchBtn');
+            if (input && clearBtn) {
+                clearBtn.style.display = input.value.trim().length > 0 ? 'flex' : 'none';
+            }
+        }
+
         function filterGenre(genreId, btnElement) {
             currentGenre = genreId;
             
@@ -702,7 +770,10 @@
         }
 
         function filterMovies() {
-            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const rawQuery = document.getElementById('searchInput').value;
+            const queryNorm = normalizeText(rawQuery).trim();
+            const queryTokens = queryNorm.split(/\s+/).filter(Boolean);
+
             const sections = document.querySelectorAll('.genre-section');
             let totalVisible = 0;
 
@@ -719,8 +790,10 @@
                 let visibleInSection = 0;
 
                 cards.forEach(card => {
-                    const searchData = card.getAttribute('data-search');
-                    const matchesSearch = !query || searchData.includes(query);
+                    const searchDataNorm = normalizeText(card.getAttribute('data-search'));
+                    
+                    // Match if EVERY token in search query is present in target search data (independent of order & accents)
+                    const matchesSearch = queryTokens.length === 0 || queryTokens.every(token => searchDataNorm.includes(token));
 
                     if (matchesSearch) {
                         card.style.display = 'flex';
