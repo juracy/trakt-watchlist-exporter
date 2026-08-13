@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Minha Watchlist - Trakt.tv</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #0b0f19;
+            --bg-card: #151c2c;
+            --bg-card-hover: #1c263c;
+            --bg-header: rgba(11, 15, 25, 0.92);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(255, 255, 255, 0.2);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            --accent-color: #ef4444;
+            --accent-hover: #dc2626;
+            --badge-bg: rgba(239, 68, 68, 0.15);
+            --badge-text: #fca5a5;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            line-height: 1.5;
+            padding-bottom: 60px;
+            min-height: 100vh;
+        }
+
+        /* Header & Controls */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--bg-header);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 0;
+            margin-bottom: 24px;
+        }
+
+        .header-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 0%, #9ca3af 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stats-badge {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .stats-badge span {
+            color: var(--accent-color);
+            font-weight: 700;
+        }
+
+        .controls-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px 14px 10px 38px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: var(--text-muted);
+            stroke-width: 2;
+        }
+
+        /* View Mode Switcher */
+        .view-btn-group {
+            display: flex;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 2px;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .view-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .view-btn.active {
+            background: var(--accent-color);
+            color: #ffffff;
+        }
+
+        .view-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        /* Genre Nav Pills */
+        .genre-nav-wrapper {
+            max-width: 1400px;
+            margin: 0 auto 24px auto;
+            padding: 0 20px;
+        }
+
+        .genre-nav {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 4px;
+        }
+
+        .genre-nav::-webkit-scrollbar {
+            display: none;
+        }
+
+        .genre-pill {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 7px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .genre-pill:hover, .genre-pill.active {
+            background: var(--accent-color);
+            color: #ffffff;
+            border-color: var(--accent-color);
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        /* Container Main */
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .genre-section {
+            margin-bottom: 40px;
+        }
+
+        .genre-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .genre-title {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .genre-count {
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 10px;
+        }
+
+        /* GRID VIEW (Default Desktop) */
+        .movies-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+        }
+
+        .movie-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: var(--shadow-card);
+        }
+
+        .movie-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--border-hover);
+        }
+
+        .poster-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 2 / 3;
+            background: #1e293b;
+            overflow: hidden;
+        }
+
+        .poster-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .movie-card:hover .poster-img {
+            transform: scale(1.03);
+        }
+
+        .poster-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            gap: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .poster-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(11, 15, 25, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-primary);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .movie-info {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+        }
+
+        .movie-titles {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .title-pt {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.3;
+        }
+
+        .title-orig {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .movie-meta-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .meta-pill {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 3px 7px;
+            border-radius: 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .synopsis {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .movie-credits {
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.78rem;
+        }
+
+        .credit-item {
+            display: flex;
+            gap: 6px;
+            color: var(--text-secondary);
+        }
+
+        .credit-label {
+            color: var(--text-muted);
+            font-weight: 600;
+            min-width: 55px;
+        }
+
+        .credit-value {
+            color: var(--text-primary);
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* LIST VIEW MODE */
+        .list-view .movies-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+
+        .list-view .movie-card {
+            flex-direction: row;
+            align-items: stretch;
+            min-height: 160px;
+        }
+
+        .list-view .poster-wrapper {
+            width: 110px;
+            min-width: 110px;
+            aspect-ratio: auto;
+            height: auto;
+        }
+
+        .list-view .synopsis {
+            -webkit-line-clamp: 2;
+        }
+
+        /* MOBILE RESPONSIVE MEDIA QUERIES */
+        @media (max-width: 640px) {
+            header {
+                padding: 12px 0;
+                margin-bottom: 16px;
+            }
+
+            .header-container {
+                padding: 0 14px;
+                gap: 10px;
+            }
+
+            .brand-title {
+                font-size: 1.25rem;
+            }
+
+            .stats-badge {
+                font-size: 0.72rem;
+                padding: 3px 8px;
+            }
+
+            .genre-nav-wrapper {
+                padding: 0 14px;
+                margin-bottom: 16px;
+            }
+
+            .genre-pill {
+                padding: 6px 12px;
+                font-size: 0.8rem;
+            }
+
+            main {
+                padding: 0 14px;
+            }
+
+            .genre-title {
+                font-size: 1.15rem;
+            }
+
+            /* Responsive Grid on Mobile: 2 Columns for Grid mode */
+            .movies-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+
+            .movie-card {
+                border-radius: var(--radius-md);
+            }
+
+            .movie-info {
+                padding: 10px;
+                gap: 6px;
+            }
+
+            .title-pt {
+                font-size: 0.92rem;
+                line-height: 1.25;
+            }
+
+            .title-orig {
+                font-size: 0.75rem;
+            }
+
+            .synopsis {
+                font-size: 0.78rem;
+                -webkit-line-clamp: 2;
+                display: -webkit-box;
+            }
+
+            .movie-credits {
+                padding-top: 6px;
+                font-size: 0.72rem;
+            }
+
+            .credit-label {
+                min-width: 48px;
+            }
+
+            /* List view layout on mobile */
+            .list-view .movies-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .list-view .movie-card {
+                min-height: 135px;
+            }
+
+            .list-view .poster-wrapper {
+                width: 95px;
+                min-width: 95px;
+            }
+
+            .list-view .movie-info {
+                padding: 10px;
+            }
+        }
+
+        @media (min-width: 641px) and (max-width: 1024px) {
+            .movies-grid {
+                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+                gap: 16px;
+            }
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+            font-size: 1rem;
+            display: none;
+        }
+    </style>
+</head>
+<body class="grid-view">
+
+    <header>
+        <div class="header-container">
+            <div class="top-row">
+                <div class="brand-info">
+                    <h1 class="brand-title">Watchlist</h1>
+                    <div class="stats-badge">
+                        <span>{{ total_movies }}</span> filmes • <span>{{ total_genres }}</span> gêneros
+                    </div>
+                </div>
+            </div>
+            <div class="controls-row">
+                <div class="search-box">
+                    <svg viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input type="text" id="searchInput" placeholder="Buscar por título, diretor, ator..." onkeyup="filterMovies()">
+                </div>
+                <div class="view-btn-group">
+                    <button class="view-btn active" id="btnGrid" onclick="setViewMode('grid')" title="Visualização em Grade">
+                        <svg viewBox="0 0 24 24"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"/></svg>
+                    </button>
+                    <button class="view-btn" id="btnList" onclick="setViewMode('list')" title="Visualização em Lista">
+                        <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="genre-nav-wrapper">
+        <nav class="genre-nav">
+            <button class="genre-pill active" onclick="filterGenre('all', this)">Todos ({{ total_movies }})</button>
+            {% for genre in sorted_genres %}
+            {% set count = genres_map[genre]|length %}
+            {% set safe_id = genre.lower() | regex_replace('\\W+', '-') %}
+            <button class="genre-pill" onclick="filterGenre('{{ safe_id }}', this)">{{ genre }} ({{ count }})</button>
+            {% endfor %}
+        </nav>
+    </div>
+
+    <main id="moviesContainer">
+        {% for genre in sorted_genres %}
+        {% set g_movies = genres_map[genre] %}
+        {% set safe_id = genre.lower() | regex_replace('\\W+', '-') %}
+        <section class="genre-section" data-genre-section="{{ safe_id }}">
+            <div class="genre-header">
+                <h2 class="genre-title">{{ genre }}</h2>
+                <span class="genre-count">{{ g_movies|length }} {{ 'filme' if g_movies|length == 1 else 'filmes' }}</span>
+            </div>
+            <div class="movies-grid">
+                {% for m in g_movies %}
+                {% set search_data = (m.title_pt ~ ' ' ~ m.title_orig ~ ' ' ~ m.director ~ ' ' ~ m.main_actor ~ ' ' ~ m.year)|lower %}
+                <article class="movie-card" data-search="{{ search_data }}">
+                    <div class="poster-wrapper">
+                        {% if m.poster_url %}
+                        <img src="{{ m.poster_url }}" alt="Capa de {{ m.title_pt }}" class="poster-img" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        {% endif %}
+                        <div class="poster-placeholder" style="{% if m.poster_url %}display:none;{% else %}display:flex;{% endif %}">
+                            <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 4v16M17 4v16M3 8h18M3 16h18"></path></svg>
+                            <span style="font-size:0.75rem;">Sem Imagem</span>
+                        </div>
+                        {% if m.year %}
+                        <span class="poster-badge">{{ m.year }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="movie-info">
+                        <div class="movie-titles">
+                            <h3 class="title-pt">{{ m.title_pt }}</h3>
+                            {% if m.title_orig and m.title_orig != m.title_pt %}
+                            <span class="title-orig">{{ m.title_orig }}</span>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="movie-meta-pills">
+                            {% if m.runtime and m.runtime != 'N/A' %}
+                            <span class="meta-pill">⏱️ {{ m.runtime }}</span>
+                            {% endif %}
+                            <span class="meta-pill">🏷️ {{ genre }}</span>
+                        </div>
+
+                        <p class="synopsis">{{ m.synopsis }}</p>
+
+                        <div class="movie-credits">
+                            <div class="credit-item">
+                                <span class="credit-label">Direção:</span>
+                                <span class="credit-value" title="{{ m.director }}">{{ m.director }}</span>
+                            </div>
+                            <div class="credit-item">
+                                <span class="credit-label">Elenco:</span>
+                                <span class="credit-value" title="{{ m.main_actor }}">{{ m.main_actor }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+
+        <div id="noResults" class="no-results">
+            Nenhum filme encontrado para a sua busca.
+        </div>
+    </main>
+
+    <script>
+        let currentGenre = 'all';
+
+        function setViewMode(mode) {
+            const body = document.body;
+            const btnGrid = document.getElementById('btnGrid');
+            const btnList = document.getElementById('btnList');
+
+            if (mode === 'list') {
+                body.classList.remove('grid-view');
+                body.classList.add('list-view');
+                btnList.classList.add('active');
+                btnGrid.classList.remove('active');
+            } else {
+                body.classList.remove('list-view');
+                body.classList.add('grid-view');
+                btnGrid.classList.add('active');
+                btnList.classList.remove('active');
+            }
+            try {
+                localStorage.setItem('watchlist_view_mode', mode);
+            } catch(e) {}
+        }
+
+        // Restore view mode preference
+        (function() {
+            try {
+                const savedMode = localStorage.getItem('watchlist_view_mode');
+                if (savedMode === 'list') {
+                    setViewMode('list');
+                }
+            } catch(e) {}
+        })();
+
+        function filterGenre(genreId, btnElement) {
+            currentGenre = genreId;
+            
+            // Update active pill
+            document.querySelectorAll('.genre-pill').forEach(btn => btn.classList.remove('active'));
+            if (btnElement) {
+                btnElement.classList.add('active');
+                btnElement.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
+
+            filterMovies();
+        }
+
+        function filterMovies() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const sections = document.querySelectorAll('.genre-section');
+            let totalVisible = 0;
+
+            sections.forEach(section => {
+                const sectionGenre = section.getAttribute('data-genre-section');
+                const matchesGenre = (currentGenre === 'all' || sectionGenre === currentGenre);
+
+                if (!matchesGenre) {
+                    section.style.display = 'none';
+                    return;
+                }
+
+                const cards = section.querySelectorAll('.movie-card');
+                let visibleInSection = 0;
+
+                cards.forEach(card => {
+                    const searchData = card.getAttribute('data-search');
+                    const matchesSearch = !query || searchData.includes(query);
+
+                    if (matchesSearch) {
+                        card.style.display = 'flex';
+                        visibleInSection++;
+                        totalVisible++;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+
+                if (visibleInSection > 0) {
+                    section.style.display = 'block';
+                } else {
+                    section.style.display = 'none';
+                }
+            });
+
+            const noResultsEl = document.getElementById('noResults');
+            if (totalVisible === 0) {
+                noResultsEl.style.display = 'block';
+            } else {
+                noResultsEl.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

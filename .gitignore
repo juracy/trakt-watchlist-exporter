@@ -1,2 +1,5 @@
 *.html
 *.json
+.venv/
+__pycache__/
+.watchlist_cache.json
