@@ -2,7 +2,7 @@
 name = "trakt-watchlist"
 version = "0.1.0"
 description = "Add your description here"
-readme = "README.md"
+readme = { file = "README.adoc", content-type = "text/plain" }
 authors = [
     { name = "Juracy Filho", email = "juracy@gmail.com" }
 ]
