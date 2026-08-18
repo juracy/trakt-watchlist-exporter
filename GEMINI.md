@@ -33,29 +33,34 @@ trakt/
 
 ## 🚀 How to Execute
 
-Use `uv` to run the project commands:
+Use `uv` to run the project commands (supports one or multiple `.json` files from any location or via shell glob):
 
 ```bash
-# Basic run with default input and output
-uv run python generate_watchlist.py lists-watchlist.json -o watchlist.html
+# Basic run supporting partitioned watchlist files via shell glob
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o watchlist.html
+
+# Passing multiple individual files
+uv run python generate_watchlist.py data/lists-watchlist-1.json data/lists-watchlist-2.json -o watchlist.html
 
 # Custom output file
-uv run python generate_watchlist.py lists-watchlist.json -o minha_watchlist.html
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o minha_watchlist.html
 
 # Force re-fetching without cache
-uv run python generate_watchlist.py lists-watchlist.json --no-cache
+uv run python generate_watchlist.py data/lists-watchlist-*.json --no-cache
 
-# Optional: Using TMDB API key directly for official metadata
-uv run python generate_watchlist.py lists-watchlist.json --tmdb-key SEU_API_KEY
+# Optional: Using TMDB API key directly for official metadata (or via TMDB_API_KEY env var)
+uv run python generate_watchlist.py data/lists-watchlist-*.json --tmdb-key SEU_API_KEY
 ```
 
 ---
 
 ## 🧱 Key Components & Data Flow
 
-1. **Input Parsing (`lists-watchlist.json`)**:
+1. **Input Parsing & Deduplication (`load_watchlist_files`)**:
+   - Takes `n` input JSON files parsed via Typer (`list[Path]`).
    - Iterates through items filtering by `"type": "movie"`.
-   - Extracts TMDB ID (`movie.ids.tmdb`) and IMDb ID (`movie.ids.imdb`).
+   - Deduplicates movies across all files while preserving original list pagination order.
+   - Extracts TMDB ID (`movie.ids.tmdb`), IMDb ID (`movie.ids.imdb`), Trakt ID, etc.
 
 2. **Metadata Fetching & Caching (`process_item`)**:
    - Uses multi-threaded `ThreadPoolExecutor` to fetch missing metadata online.

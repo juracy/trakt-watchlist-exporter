@@ -2,24 +2,36 @@
 """
 Trakt Watchlist HTML Generator
 ------------------------------
-Transforms a Trakt.tv watchlist JSON export into an elegant, responsive HTML showcase
+Transforms Trakt.tv watchlist JSON export(s) into an elegant, responsive HTML showcase
 grouped by primary genre, complete with Portuguese metadata, posters, runtime, director, 
 cast, and interactive search/filtering using Jinja2 templates.
 
 Usage:
-    uv run python generate_watchlist.py lists-watchlist.json -o watchlist.html
+    # Single or multiple files:
+    uv run python generate_watchlist.py data/lists-watchlist-1.json data/lists-watchlist-2.json -o watchlist.html
+
+    # Using shell glob expansion:
+    uv run python generate_watchlist.py data/lists-watchlist-*.json -o watchlist.html
 """
 
 import os
 import sys
 import json
 import re
-import argparse
 import urllib.request
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Optional
 from bs4 import BeautifulSoup
 from jinja2 import Environment, FileSystemLoader
+import typer
+
+app = typer.Typer(
+    help="Gera um HTML elegante a partir de uma ou mais exportações de watchlist do Trakt.tv.",
+    add_completion=False,
+    rich_markup_mode="rich"
+)
 
 DEFAULT_HEADERS = {
     'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0',
@@ -274,7 +286,70 @@ def process_item(item, api_key=None, a24_ids=None):
 
 
 
-def generate_html(movies, output_file, template_dir="templates", template_name="watchlist.html.j2"):
+def get_movie_identities(item):
+    movie = item.get('movie', {}) if isinstance(item, dict) else {}
+    ids = movie.get('ids', {}) if isinstance(movie, dict) else {}
+    keys = []
+    if ids.get('tmdb'):
+        keys.append(f"tmdb:{ids['tmdb']}")
+    if ids.get('imdb'):
+        keys.append(f"imdb:{ids['imdb']}")
+    if ids.get('trakt'):
+        keys.append(f"trakt:{ids['trakt']}")
+    if ids.get('slug'):
+        keys.append(f"slug:{ids['slug']}")
+    title = str(movie.get('title') or '').strip().lower()
+    year = str(movie.get('year') or '')
+    if title:
+        keys.append(f"title:{title}_{year}")
+    return keys
+
+
+def load_watchlist_files(file_paths: list[Path]):
+    all_movie_items = []
+    seen_movie_keys = set()
+    total_raw_items = 0
+
+    print(f"📂 Carregando {len(file_paths)} arquivo(s) de watchlist:")
+    for path in file_paths:
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception as e:
+            print(f"  ❌ Erro ao ler '{path}': {e}")
+            continue
+
+        if isinstance(data, dict):
+            data = [data]
+        elif not isinstance(data, list):
+            print(f"  ⚠️ Conteúdo inesperado em '{path}', ignorando.")
+            continue
+
+        total_raw_items += len(data)
+        file_movie_count = 0
+
+        for item in data:
+            if not isinstance(item, dict) or item.get('type') != 'movie':
+                continue
+            
+            file_movie_count += 1
+            keys = get_movie_identities(item)
+            if keys and any(k in seen_movie_keys for k in keys):
+                # Duplicate movie item across files
+                continue
+
+            for k in keys:
+                seen_movie_keys.add(k)
+
+            all_movie_items.append(item)
+
+        print(f"  - {path}: {len(data)} itens ({file_movie_count} filmes)")
+
+    print(f"🎬 Total consolidado: {total_raw_items} itens lidos -> {len(all_movie_items)} filmes únicos a processar.")
+    return all_movie_items
+
+
+def generate_html(movies, output_file: Path | str, template_dir: Path | str = "templates", template_name="watchlist.html.j2"):
     genres_map = {}
     for m in movies:
         genre = m.get('primary_genre') or 'Outros'
@@ -286,7 +361,7 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
     a24_count = sum(1 for m in movies if m.get('is_a24'))
 
     env = Environment(
-        loader=FileSystemLoader(template_dir),
+        loader=FileSystemLoader(str(template_dir)),
         trim_blocks=True,
         lstrip_blocks=True
     )
@@ -306,100 +381,129 @@ def generate_html(movies, output_file, template_dir="templates", template_name="
     minified_lines = [line.strip() for line in rendered_html.splitlines() if line.strip()]
     rendered_html = '\n'.join(minified_lines)
 
-    with open(output_file, 'w', encoding='utf-8') as f:
+    output_path = Path(output_file)
+    with open(output_path, 'w', encoding='utf-8') as f:
         f.write(rendered_html)
 
-
-    print(f"\n✅ HTML gerado com sucesso em: {os.path.abspath(output_file)}")
-
-def main():
-    parser = argparse.ArgumentParser(description="Gera um HTML elegante a partir de uma watchlist do Trakt.tv.")
-    parser.add_argument("input_file", help="Caminho para o arquivo JSON da watchlist do Trakt (ex: lists-watchlist.json)")
-    parser.add_argument("-o", "--output", default="watchlist.html", help="Caminho do arquivo HTML de saída (padrão: watchlist.html)")
-    parser.add_argument("-c", "--cache", default=".watchlist_cache.json", help="Arquivo de cache para os metadados baixados")
-    parser.add_argument("-w", "--workers", type=int, default=12, help="Número de threads simultâneas para busca na web")
-    parser.add_argument("-t", "--template-dir", default="templates", help="Diretório onde ficam os templates Jinja2")
-    parser.add_argument("--tmdb-key", default=os.getenv("TMDB_API_KEY"), help="Chave de API do TMDB (opcional, acelera e fornece dados oficiais)")
-    parser.add_argument("--no-cache", action="store_true", help="Ignora o cache existente e força novas buscas")
-    
-    args = parser.parse_args()
-
-    if not os.path.exists(args.input_file):
-        alt_path = os.path.join("data", args.input_file)
-        if os.path.exists(alt_path):
-            args.input_file = alt_path
-        else:
-            print(f"Erro: O arquivo '{args.input_file}' não foi encontrado.")
-            sys.exit(1)
+    print(f"\n✅ HTML gerado com sucesso em: {output_path.resolve()}")
 
 
-    print(f"📂 Lendo watchlist de: {args.input_file}")
-    with open(args.input_file, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-
+@app.command()
+def main(
+    input_files: list[Path] = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        resolve_path=True,
+        help="Caminho(s) para o(s) arquivo(s) JSON da watchlist do Trakt."
+    ),
+    output: Path = typer.Option(
+        Path("watchlist.html"),
+        "--output", "-o",
+        help="Caminho do arquivo HTML de saída."
+    ),
+    cache_file: Path = typer.Option(
+        Path(".watchlist_cache.json"),
+        "--cache", "-c",
+        help="Arquivo de cache para os metadados baixados."
+    ),
+    workers: int = typer.Option(
+        12,
+        "--workers", "-w",
+        help="Número de threads simultâneas para busca na web."
+    ),
+    template_dir: Path = typer.Option(
+        Path("templates"),
+        "--template-dir", "-t",
+        help="Diretório onde ficam os templates Jinja2."
+    ),
+    tmdb_key: Optional[str] = typer.Option(
+        None,
+        "--tmdb-key",
+        envvar="TMDB_API_KEY",
+        help="Chave de API do TMDB (opcional, acelera e fornece dados oficiais)."
+    ),
+    no_cache: bool = typer.Option(
+        False,
+        "--no-cache",
+        help="Ignora o cache existente e força novas buscas."
+    ),
+):
     # Fetch A24 catalog IDs
     a24_ids = fetch_a24_tmdb_ids()
     print(f"🎬 Catálogo A24 mapeado: {len(a24_ids)} filmes cadastrados na A24.")
 
-    movie_items = [x for x in data if x.get('type') == 'movie']
-    print(f"🎬 Encontrados {len(movie_items)} filmes na lista (de {len(data)} itens totais).")
+    movie_items = load_watchlist_files(input_files)
+    if not movie_items:
+        print("⚠️ Nenhum filme encontrado nos arquivos informados.")
+        raise typer.Exit(code=0)
 
     cache = {}
-    if not args.no_cache and os.path.exists(args.cache):
+    cache_str = str(cache_file)
+    if not no_cache and os.path.exists(cache_str):
         try:
-            with open(args.cache, 'r', encoding='utf-8') as f:
+            with open(cache_str, 'r', encoding='utf-8') as f:
                 cache = json.load(f)
             print(f"⚡ Cache carregado: {len(cache)} itens em cache.")
         except Exception as e:
             print(f"Aviso: Não foi possível carregar o cache ({e}).")
 
-    processed_movies = []
+    processed_movies = [None] * len(movie_items)
     to_fetch = []
 
-    for item in movie_items:
-        tmdb_id = str(item.get('movie', {}).get('ids', {}).get('tmdb', ''))
-        imdb_id = str(item.get('movie', {}).get('ids', {}).get('imdb', ''))
-        cache_key = tmdb_id or imdb_id or item.get('movie', {}).get('title')
+    for idx, item in enumerate(movie_items):
+        movie_data = item.get('movie', {}) if isinstance(item, dict) else {}
+        tmdb_id = str(movie_data.get('ids', {}).get('tmdb', '')) if movie_data.get('ids', {}).get('tmdb') else ''
+        imdb_id = str(movie_data.get('ids', {}).get('imdb', '')) if movie_data.get('ids', {}).get('imdb') else ''
+        cache_key = tmdb_id or imdb_id or movie_data.get('title')
 
         cached_val = cache.get(cache_key) if cache_key else None
         if cached_val and (cached_val.get('poster_url') or cached_val.get('director') != 'N/A'):
-            processed_movies.append(cached_val)
+            entry = dict(cached_val)
+            if item.get('listed_at'):
+                entry['listed_at'] = item.get('listed_at')
+            processed_movies[idx] = entry
         else:
-            to_fetch.append((cache_key, item))
+            to_fetch.append((idx, cache_key, item))
 
     if to_fetch:
-        print(f"🌐 Buscando dados complementares para {len(to_fetch)} filmes na internet ({args.workers} threads)...")
+        print(f"🌐 Buscando dados complementares para {len(to_fetch)} filmes na internet ({workers} threads)...")
         fetched_count = 0
-        with ThreadPoolExecutor(max_workers=args.workers) as executor:
-            future_to_key = {
-                executor.submit(process_item, item, args.tmdb_key, a24_ids): key 
-                for key, item in to_fetch
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            future_to_info = {
+                executor.submit(process_item, item, tmdb_key, a24_ids): (idx, key) 
+                for idx, key, item in to_fetch
             }
-            for future in as_completed(future_to_key):
-                key = future_to_key[future]
+            for future in as_completed(future_to_info):
+                idx, key = future_to_info[future]
                 try:
                     res = future.result()
-                    processed_movies.append(res)
+                    processed_movies[idx] = res
                     if key and (res.get('poster_url') or res.get('director') != 'N/A'):
                         cache[key] = res
                     fetched_count += 1
                     print(f"\r  Progress: {fetched_count}/{len(to_fetch)} filmes processados...", end="", flush=True)
                 except Exception as e:
-                    print(f"\n  Erro ao processar item: {e}")
+                    print(f"\n  Erro ao processar item {idx}: {e}")
 
         print("\n✨ Busca concluída!")
 
         try:
-            with open(args.cache, 'w', encoding='utf-8') as f:
+            with open(cache_str, 'w', encoding='utf-8') as f:
                 json.dump(cache, f, ensure_ascii=False, indent=2)
-            print(f"💾 Cache atualizado em: {args.cache}")
+            print(f"💾 Cache atualizado em: {cache_str}")
         except Exception as e:
             print(f"Aviso: Não foi possível salvar o cache ({e}).")
     else:
         print("⚡ Todos os filmes foram recuperados do cache instantaneamente!")
 
+    # Filter out any items that failed completely
+    valid_movies = [m for m in processed_movies if m is not None]
+
     # Ensure is_a24 and studio flags are set for all movies
-    for m in processed_movies:
+    for m in valid_movies:
         tid = m.get('tmdb_id')
         if tid and int(tid) in a24_ids:
             m['is_a24'] = True
@@ -408,8 +512,8 @@ def main():
             m['is_a24'] = False
             m['studio'] = m.get('studio', '')
 
-    generate_html(processed_movies, args.output, template_dir=args.template_dir)
+    generate_html(valid_movies, output, template_dir=template_dir)
 
 
 if __name__ == "__main__":
-    main()
+    app()

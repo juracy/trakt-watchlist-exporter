@@ -49,21 +49,27 @@ uv sync
 
 == 💻 Como Executar
 
-Use o `uv` para executar o script CLI principal:
+Use o `uv` para executar o script CLI principal (suporta um ou múltiplos arquivos `.json` de qualquer diretório ou expandidos via shell glob):
 
 [source,bash]
 ----
-# Execução padrão (utilizando a watchlist de data/lists-watchlist.json)
-uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html
+# Execução padrão (suportando todos os arquivos particionados da watchlist via expansão do shell)
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o watchlist.html
+
+# Múltiplos arquivos especificados individualmente
+uv run python generate_watchlist.py data/lists-watchlist-1.json data/lists-watchlist-2.json -o watchlist.html
 
 # Especificar um arquivo de saída personalizado
-uv run python generate_watchlist.py data/lists-watchlist.json -o minha_watchlist.html
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o minha_watchlist.html
 
 # Forçar re-download e ignorar o cache local
-uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html --no-cache
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o watchlist.html --no-cache
 
-# Opcional: Usar chave de API oficial do TMDB
-uv run python generate_watchlist.py data/lists-watchlist.json -o watchlist.html --tmdb-key SEU_API_KEY_AQUI
+# Opcional: Usar chave de API oficial do TMDB (via flag ou variável de ambiente TMDB_API_KEY)
+uv run python generate_watchlist.py data/lists-watchlist-*.json -o watchlist.html --tmdb-key SEU_API_KEY_AQUI
+
+# Ver opções completas da CLI (formatadas pelo Typer)
+uv run python generate_watchlist.py --help
 ----
 
 == 📋 Formato de Entrada JSON (Trakt & Conversões)
