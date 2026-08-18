@@ -23,6 +23,13 @@ trakt/
 ├── generate_watchlist.py      # Main CLI script for data fetching & HTML rendering
 ├── templates/
 │   └── watchlist.html.j2      # Jinja2 HTML template with responsive CSS & JS
+├── tests/
+│   ├── conftest.py            # Global pytest fixtures and sample data
+│   ├── test_cli.py            # Typer CLI tests
+│   ├── test_fetchers.py       # TMDB API & web scraping tests (mocked)
+│   ├── test_generator.py      # Jinja2 HTML template rendering tests
+│   ├── test_loaders.py        # Watchlist JSON loading & deduplication tests
+│   └── test_parsers.py        # Utility and parsing tests (titles, trailers, ids)
 ├── lists-watchlist.json       # Trakt export input JSON file
 ├── .watchlist_cache.json      # Local cache for scraped/fetched metadata
 ├── watchlist.html             # Final generated self-contained HTML output
@@ -50,6 +57,9 @@ uv run python generate_watchlist.py data/lists-watchlist-*.json --no-cache
 
 # Optional: Using TMDB API key directly for official metadata (or via TMDB_API_KEY env var)
 uv run python generate_watchlist.py data/lists-watchlist-*.json --tmdb-key SEU_API_KEY
+
+# Executar a suíte de testes com pytest
+uv run pytest
 ```
 
 ---
